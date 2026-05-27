@@ -1,0 +1,55 @@
+---
+- name: Ensure OpenSSH server is installed
+  apt:
+    name: openssh-server
+    state: present
+    update_cache: yes
+
+- name: Deploy hardened sshd_config
+  template:
+    src: sshd_config.j2
+    dest: /etc/ssh/sshd_config
+    owner: root
+    group: root
+    mode: "0600"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Restart sshd
+
+- name: Ensure SSH host keys exist
+  command: ssh-keygen -A
+  args:
+    creates: /etc/ssh/ssh_host_ed25519_key
+
+- name: Remove weak SSH host key types
+  file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/ssh/ssh_host_dsa_key
+    - /etc/ssh/ssh_host_dsa_key.pub
+  notify: Restart sshd
+
+- name: Set SSH banner
+  copy:
+    dest: /etc/ssh/banner.txt
+    content: |
+      ******************************************************************
+      * Authorized access only. All activity is monitored and logged.  *
+      ******************************************************************
+    mode: "0644"
+
+- name: Ensure .ssh directory exists for allowed users
+  file:
+    path: "/home/{{ item }}/.ssh"
+    state: directory
+    owner: "{{ item }}"
+    group: "{{ item }}"
+    mode: "0700"
+  loop: "{{ ssh_allowed_users }}"
+  ignore_errors: yes
+
+- name: Ensure sshd is enabled and started
+  systemd:
+    name: sshd
+    state: started
+    enabled: yes

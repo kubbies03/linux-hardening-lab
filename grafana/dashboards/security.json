@@ -1,0 +1,90 @@
+{
+  "title": "Security Dashboard — Linux Hardening",
+  "uid": "linux-security",
+  "tags": ["security", "hardening", "cis"],
+  "timezone": "browser",
+  "schemaVersion": 38,
+  "refresh": "1m",
+  "panels": [
+    {
+      "id": 1, "title": "CIS Compliance Score",
+      "type": "gauge",
+      "gridPos": {"h": 8, "w": 6, "x": 0, "y": 0},
+      "targets": [{"datasource": "Prometheus", "expr": "cis_compliance_score", "legendFormat": "{{host}}"}],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent", "min": 0, "max": 100,
+          "thresholds": {"steps": [{"color": "red", "value": null}, {"color": "yellow", "value": 70}, {"color": "green", "value": 90}]}
+        }
+      }
+    },
+    {
+      "id": 2, "title": "CIS Controls — Pass / Fail / Warn",
+      "type": "stat",
+      "gridPos": {"h": 8, "w": 6, "x": 6, "y": 0},
+      "targets": [
+        {"datasource": "Prometheus", "expr": "cis_checks_pass",  "legendFormat": "PASS"},
+        {"datasource": "Prometheus", "expr": "cis_checks_fail",  "legendFormat": "FAIL"},
+        {"datasource": "Prometheus", "expr": "cis_checks_warn",  "legendFormat": "WARN"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "short"}}
+    },
+    {
+      "id": 3, "title": "Failed SSH Login Attempts (rate/5m)",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [
+        {"datasource": "Loki", "expr": "rate({job=\"auth\"} |~ \"Failed password\"[5m])", "legendFormat": "failed logins/s"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "reqps", "color": {"fixedColor": "red", "mode": "fixed"}}}
+    },
+    {
+      "id": 4, "title": "Fail2ban Bans (last 24h)",
+      "type": "logs",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "targets": [
+        {"datasource": "Loki", "expr": "{job=\"syslog\"} |~ \"Ban \"", "legendFormat": ""}
+      ],
+      "options": {"dedupStrategy": "none", "showLabels": true, "wrapLogMessage": true}
+    },
+    {
+      "id": 5, "title": "Sudo Usage Events",
+      "type": "logs",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "targets": [
+        {"datasource": "Loki", "expr": "{job=\"auth\"} |~ \"sudo\"", "legendFormat": ""}
+      ],
+      "options": {"dedupStrategy": "none", "showLabels": true, "wrapLogMessage": true}
+    },
+    {
+      "id": 6, "title": "Auth Log — All Events",
+      "type": "logs",
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 16},
+      "targets": [
+        {"datasource": "Loki", "expr": "{job=\"auth\"} |~ \"(Failed|Invalid|Accepted|session opened|session closed|sudo)\"", "legendFormat": ""}
+      ],
+      "options": {"dedupStrategy": "none", "showLabels": true, "wrapLogMessage": true}
+    },
+    {
+      "id": 7, "title": "Top Attacker IPs",
+      "type": "table",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 24},
+      "targets": [
+        {
+          "datasource": "Loki",
+          "expr": "topk(10, sum by (remote_addr) (rate({job=\"auth\"} |~ \"Failed password\" | regexp \"from (?P<remote_addr>\\\\S+)\"[1h])))",
+          "legendFormat": "{{remote_addr}}"
+        }
+      ]
+    },
+    {
+      "id": 8, "title": "Login Attempt Heatmap (by hour)",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 24},
+      "targets": [
+        {"datasource": "Loki", "expr": "sum(rate({job=\"auth\"} |~ \"Failed password\"[1h]))", "legendFormat": "failed/hour"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "reqps"}}
+    }
+  ]
+}

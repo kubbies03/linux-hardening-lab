@@ -1,0 +1,71 @@
+---
+# Master playbook - applies full hardening baseline to all Linux hosts
+# Usage: ansible-playbook site.yml
+#   or:  ansible-playbook site.yml --tags ssh,firewall
+
+- name: Linux Security Hardening Baseline
+  hosts: linux
+  become: yes
+  gather_facts: yes
+
+  pre_tasks:
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Install common utilities
+      apt:
+        name:
+          - curl
+          - wget
+          - git
+          - unzip
+          - net-tools
+          - htop
+          - vim
+          - python3
+          - python3-pip
+        state: present
+
+    - name: Enable automatic security updates
+      apt:
+        name: unattended-upgrades
+        state: present
+
+    - name: Configure unattended-upgrades
+      copy:
+        dest: /etc/apt/apt.conf.d/20auto-upgrades
+        content: |
+          APT::Periodic::Update-Package-Lists "1";
+          APT::Periodic::Unattended-Upgrade "1";
+          APT::Periodic::AutocleanInterval "7";
+        mode: "0644"
+
+  roles:
+    - role: ssh-hardening
+      tags: [ssh, hardening]
+
+    - role: ufw
+      tags: [firewall, hardening]
+
+    - role: fail2ban
+      tags: [fail2ban, hardening]
+
+    - role: auditd
+      tags: [audit, hardening]
+
+    - role: kernel-hardening
+      tags: [kernel, hardening]
+
+  post_tasks:
+    - name: Run CIS compliance check
+      command: bash /home/{{ ansible_user }}/linux-hardening/scripts/cis-check.sh
+      register: cis_result
+      changed_when: false
+      failed_when: false
+      become: yes
+
+    - name: Show compliance summary
+      debug:
+        msg: "{{ cis_result.stdout_lines | default(['CIS check not available']) }}"

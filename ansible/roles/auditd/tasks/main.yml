@@ -1,0 +1,43 @@
+---
+- name: Install auditd
+  apt:
+    name:
+      - auditd
+      - audispd-plugins
+    state: present
+    update_cache: yes
+
+- name: Ensure auditd is started before configuring
+  systemd:
+    name: auditd
+    state: started
+    enabled: yes
+  ignore_errors: yes
+
+- name: Deploy audit rules
+  template:
+    src: audit.rules.j2
+    dest: /etc/audit/rules.d/hardening.rules
+    owner: root
+    group: root
+    mode: "0640"
+  notify: Restart auditd
+
+- name: Configure auditd log rotation
+  lineinfile:
+    path: /etc/audit/auditd.conf
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    backup: yes
+  loop:
+    - { regexp: '^max_log_file ', line: 'max_log_file = {{ auditd_max_log_file }}' }
+    - { regexp: '^num_logs ',     line: 'num_logs = {{ auditd_num_logs }}' }
+    - { regexp: '^max_log_file_action ', line: 'max_log_file_action = ROTATE' }
+    - { regexp: '^space_left_action ',   line: 'space_left_action = SYSLOG' }
+    - { regexp: '^admin_space_left_action ', line: 'admin_space_left_action = SUSPEND' }
+  notify: Restart auditd
+
+- name: Ensure auditd is enabled
+  systemd:
+    name: auditd
+    enabled: yes

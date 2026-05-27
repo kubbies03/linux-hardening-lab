@@ -1,0 +1,23 @@
+# Managed by Ansible - do not edit manually
+
+[DEFAULT]
+bantime  = {{ fail2ban_ssh_bantime }}
+findtime = {{ fail2ban_ssh_findtime }}
+maxretry = {{ fail2ban_ssh_maxretry }}
+
+ignoreip = {{ fail2ban_whitelist_ips | join(' ') }}
+
+backend  = systemd
+banaction = iptables-multiport
+
+# Log to syslog so Promtail can collect it
+logtarget = SYSLOG
+
+[sshd]
+enabled  = true
+port     = {{ ssh_port }}
+filter   = sshd
+logpath  = %(syslog_authpriv)s
+maxretry = {{ fail2ban_ssh_maxretry }}
+findtime = {{ fail2ban_ssh_findtime }}
+bantime  = {{ fail2ban_ssh_bantime }}
